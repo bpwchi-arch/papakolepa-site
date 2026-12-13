@@ -209,7 +209,7 @@ footer .legal{border-top:1px solid #3a3027;margin-top:40px;padding-top:20px}
 
 <main id="top">
   <section class="hero" aria-label="Papa Kolepa at Turtle Bay">
-    <video id="film" autoplay muted loop playsinline preload="auto" poster="poster.jpg" aria-hidden="true">
+    <video id="film" autoplay muted loop playsinline webkit-playsinline preload="auto" poster="poster.jpg" aria-hidden="true" disablepictureinpicture disableremoteplayback>
       <source src="hero-m.mp4" type="video/mp4" media="(max-width:700px) and (orientation:portrait)">
       <source src="hero.mp4" type="video/mp4">
     </video>
@@ -580,9 +580,16 @@ footer .legal{border-top:1px solid #3a3027;margin-top:40px;padding-top:20px}
   document.getElementById('next').addEventListener('click',()=>step(1));
   strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
 
-  // Respect reduced motion: stop the film on its first frame
+  // Hero film: always autoplay (muted, inline). Pick the portrait cut on phones,
+  // and retry play() if the browser blocked the first attempt (e.g. iOS Low Power Mode).
   const film=document.getElementById('film');
-  if(reduce){film.removeAttribute('autoplay');film.pause()}
+  film.muted=true;film.defaultMuted=true;film.setAttribute('muted','');
+  film.src=matchMedia('(max-width:700px) and (orientation:portrait)').matches?'hero-m.mp4':'hero.mp4';
+  const playFilm=()=>{if(!film.paused)return;const p=film.play();if(p&&p.catch)p.catch(()=>{})};
+  playFilm();
+  film.addEventListener('loadeddata',playFilm);film.addEventListener('canplay',playFilm);
+  ['touchstart','pointerdown','scroll','keydown'].forEach(ev=>addEventListener(ev,playFilm,{passive:true}));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)playFilm()});
 }
 </script>
 </body>
