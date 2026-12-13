@@ -119,8 +119,9 @@ header.solid .btn.light{background:var(--ink);color:var(--cream)}
 .compare thead th{font-family:"Bodoni Moda",serif;font-weight:500;font-size:24px;border-bottom:1px solid var(--ink)}
 .compare tbody th{font-weight:600;width:22%}
 .compare td.pk{background:rgba(18,122,131,.07)}
+.compare .live{display:block;font-family:Jost,system-ui,sans-serif;font-size:14.5px;font-weight:400;color:var(--ink2);margin-top:4px}
 .compare td.pk strong{font-weight:600;color:var(--sea-d)}
-.compare tr.total th,.compare tr.total td{font-family:"Bodoni Moda",serif;font-size:28px;font-weight:400;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.compare tr.total th,.compare tr.total td{font-family:"Bodoni Moda",serif;font-size:28px;font-weight:500;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .compare tr.total td.pk strong{font-weight:600}
 @media(max-width:600px){.compare tr.total th,.compare tr.total td{font-size:21px}.compare th,.compare td{padding:14px 8px;font-size:15px}.compare thead th{font-size:19px}.compare tbody th{width:28%}}
 
@@ -267,16 +268,16 @@ footer .legal{border-top:1px solid #3a3027;margin-top:40px;padding-top:20px}
       <table>
         <thead><tr><th scope="col"></th><th scope="col">Ritz-Carlton room</th><th scope="col">Papa Kolepa</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Nightly rate</th><td>$854+ for a king room, with fees<sup>1</sup></td><td class="pk"><strong>Live rate</strong>, shown below</td></tr>
+          <tr><th scope="row">Nightly rate</th><td>$854+ for a king room, with fees<sup>1</sup></td><td class="pk" id="pk-rate"><strong>Live rate</strong>, shown below</td></tr>
           <tr><th scope="row">Resort fee</th><td>$62 a night, included in the rate above<sup>2</sup></td><td class="pk"><strong>None</strong></td></tr>
           <tr><th scope="row">Parking</th><td>$50 a night<sup>2</sup></td><td class="pk"><strong>$0</strong>, your own stall</td></tr>
-          <tr class="total"><th scope="row">Total per night</th><td>$904+</td><td class="pk"><strong>Live rate + $0</strong></td></tr>
+          <tr class="total"><th scope="row">Total per night</th><td>$904+</td><td class="pk" id="pk-total"><strong>Live rate + $0</strong></td></tr>
           <tr><th scope="row">Kitchen</th><td>Mini-fridge and coffee maker<sup>1</sup></td><td class="pk"><strong>Full kitchen</strong> with dishwasher, convection oven and rice maker</td></tr>
           <tr><th scope="row">Space</th><td>One room, for a standard king</td><td class="pk"><strong>Bedroom plus a living room</strong>, sleeps 4</td></tr>
           <tr><th scope="row">Gear</th><td>Beach loungers and towels, covered by the resort fee<sup>2</sup></td><td class="pk"><strong>Included:</strong> golf clubs, pickleball set, YETI cooler, chairs, umbrella and snorkel sets</td></tr>
         </tbody>
       </table>
-      <p class="note" style="margin-top:16px"><sup>1</sup> Ritz-Carlton O‘ahu, Turtle Bay king room rates listed on major booking sites in 2026, with fees. <sup>2</sup> Published resort and parking fees, 2026. Papa Kolepa rates are live in the booking calendar below, with nothing added for resort fees or parking. Rates change daily. Papa Kolepa is not affiliated with The Ritz-Carlton or Turtle Bay Resort.</p>
+      <p class="note" style="margin-top:16px"><sup>1</sup> Ritz-Carlton O‘ahu, Turtle Bay king room rates listed on major booking sites in 2026, with fees. <sup>2</sup> Published resort and parking fees, 2026. <span id="pk-note">Papa Kolepa rates are live in the booking calendar below, with nothing added for resort fees or parking. Rates change daily.</span> Papa Kolepa is not affiliated with The Ritz-Carlton or Turtle Bay Resort.</p>
     </div>
   </section>
 
@@ -576,6 +577,27 @@ footer .legal{border-top:1px solid #3a3027;margin-top:40px;padding-top:20px}
     if(best!==cur){cur=best;figs.forEach((f,j)=>f.classList.toggle('on',j===best))}
   };
   addEventListener('scroll',sync,{passive:true});addEventListener('resize',sync);sync();
+
+
+  // Comparison table: live direct rate from the Hospitable booking calendar
+  (async()=>{
+    try{
+      const hst=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Pacific/Honolulu'}).format(d);
+      const start=new Date(hst(new Date())+'T12:00:00Z');
+      const end=new Date(start.getTime()+60*864e5);
+      const iso=d=>d.toISOString().slice(0,10);
+      const r=await fetch(`https://api.hospitable.com/bookings/api/widget/properties/8b069fed-3486-4c8e-b988-875a67b4bec0/calendar?start_date=${iso(start)}&end_date=${iso(end)}`);
+      if(!r.ok)return;
+      const days=Object.entries(await r.json()).map(([k,v])=>({d:k.slice(0,10),...v})).filter(x=>x.available&&x.price>0).sort((a,b)=>a.d<b.d?-1:1);
+      if(!days.length)return;
+      const next=days[0],low=Math.min(...days.map(x=>x.price));
+      const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+      const when=next.d===iso(start)?'tonight':new Date(next.d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
+      document.getElementById('pk-rate').innerHTML=`<strong>${money(next.price)}</strong> ${next.d===iso(start)?'tonight':'on '+when}<span class="live">Live direct rate, next open night. From ${money(low)} in the next 60 nights.</span>`;
+      document.getElementById('pk-total').innerHTML=`<strong>${money(next.price*1.04)}</strong><span class="live">With the 4% booking fee, before taxes. Nothing else added.</span>`;
+      document.getElementById('pk-note').textContent='Papa Kolepa figures come live from our booking calendar for the next open night, with the 4% booking fee and before taxes; nothing is added for resort fees or parking. Rates change daily.';
+    }catch(e){}
+  })();
 
   // Film strip controls
   const strip=document.getElementById('strip');
